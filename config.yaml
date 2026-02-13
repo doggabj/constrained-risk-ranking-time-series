@@ -1,0 +1,38 @@
+project:
+  seed: 42
+  out_dir: results
+
+data:
+  path: data/sample_cmaps_subset.csv
+  unit_col: unit
+  time_col: time
+  target_col: rul
+  sensor_cols: [s1, s2, s3, s4, s5]
+  train_frac: 0.7   # split by unit IDs
+
+features:
+  rolling_window: 5
+  add_deltas: true
+  standardize: true
+
+lstm:
+  seq_len: 20
+  hidden_size: 64
+  num_layers: 1
+  dropout: 0.1
+  batch_size: 64
+  lr: 0.001
+  epochs: 8
+
+xgboost:
+  n_estimators: 300
+  max_depth: 4
+  learning_rate: 0.05
+  subsample: 0.9
+  colsample_bytree: 0.9
+  reg_lambda: 1.0
+
+optimization:
+  rul_risk_threshold: 15      # convert regression -> risk label: high-risk if RUL < threshold
+  budget_fraction: 0.2        # operational constraint: only flag top X% units
+  fnr_constraint: 0.25        # optional constraint for tuning threshold/budget tradeoff
