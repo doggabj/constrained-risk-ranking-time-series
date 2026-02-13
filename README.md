@@ -1,96 +1,220 @@
-# Constrained Time-Series Risk Modeling (NASA N-CMAPSS / CMAPSS-style)
 
-A clean, modular Python pipeline for **large-scale time-series risk modeling under operational constraints**.
-It predicts Remaining Useful Life (RUL) from multivariate sensor streams, then performs **constraint-aware optimization**
-to decide which assets to flag when resources (e.g., inspection/maintenance budget) are limited.
+# Constrained Risk Ranking for Time-Series Systems
+### Budget-Constrained Risk Scoring with Explainability & Governance
 
-This framing mirrors real-time risk scoring systems where you must balance detection performance with **strict capacity constraints**.
+A modular, production-oriented machine learning framework for **risk scoring under operational constraints**, demonstrated using a CMAPSS-style time-series dataset.
 
-## What’s in the repo
+This repository reflects how real-world fraud and risk systems operate:
 
-- **Sequence model:** LSTM regressor (PyTorch)
-- **Tabular baseline:** XGBoost regressor (engineered features)
-- **Optimization layer:** budget-constrained flagging + threshold search
-- **Engineering rigor:** config-driven runs, reproducible splits, metrics + plots emitted to `results/`
-
-> Note: This repo ships with a tiny synthetic CMAPSS-style sample CSV for a fast demo.
-> Swap in NASA N-CMAPSS / CMAPSS data by dropping a CSV with the same column schema.
-
-## Repository structure
-
-```
-cmaps_optimization_pipeline/
-├── README.md
-├── requirements.txt
-├── config.yaml
-├── data/
-│   └── sample_cmaps_subset.csv
-├── src/
-│   ├── data_loader.py
-│   ├── feature_engineering.py
-│   ├── model_lstm.py
-│   ├── model_xgboost.py
-│   ├── train.py
-│   ├── evaluate.py
-│   └── threshold_optimization.py
-└── results/
-    ├── metrics.json
-    └── plots/
-```
-
-## Quickstart
-
-```bash
-pip install -r requirements.txt
-python -m src.train --config config.yaml --model xgboost
-python -m src.train --config config.yaml --model lstm
-python -m src.threshold_optimization --config config.yaml
-```
-
-Outputs:
-- `results/metrics.json` (per-model RMSE + classification metrics under constraints)
-- `results/plots/*` (calibration + PR + lift-style plots)
-
-## Constraint-based optimization (core idea)
-
-1) Predict RUL (regression).  
-2) Convert to risk: `high_risk = (RUL < threshold)`  
-3) Under a **budget constraint** (flag only top *X%* most risky), evaluate precision/recall and missed failures.
-
-This is implemented in `src/threshold_optimization.py` and is designed to generalize to any “rank + allocate under constraints” setting.
-
-## Production-minded notes
-
-- **Batch processing:** avoids per-row Python loops where possible
-- **Separation:** training vs inference artifacts
-- **Reproducibility:** config + fixed seeds + unit-based split
-- **Scalability:** pattern supports sharded ingestion and windowed batching
-
-## Swap in real NASA data
-
-If you use NASA N-CMAPSS / CMAPSS, export to a CSV that includes:
-- `unit` (engine id), `time` (cycle), sensors `s1..sN`, and target `rul`
-
-Then set `data.path` + `sensor_cols` in `config.yaml`.
+- Continuous risk scoring
+- Capacity-constrained decision allocation
+- Architecture benchmarking (sequence vs tabular)
+- Explainability-first design
+- Governance-ready artifacts
 
 ---
 
-### Suggested “send to recruiter” note
+# Problem Framing
 
-> I’m sharing a modular time-series risk modeling framework built on CMAPSS-style sensor data.  
-> It demonstrates: (1) LSTM vs XGBoost benchmarking, (2) constraint-based risk optimization under a budget,  
-> (3) scalable preprocessing, and (4) reproducible, production-style pipeline structure.
+Most ML systems optimize RMSE or AUC.
 
+Real-world risk systems must answer:
 
-## Interpretability & governance
+> If we can only investigate 10% of cases, which ones should we flag?
 
-Run SHAP for the XGBoost model:
+This project implements:
+
+1. Continuous risk modeling (RUL regression → risk proxy)
+2. Conversion to binary risk labels
+3. Budget-constrained ranking (top X%)
+4. Threshold optimization under false negative constraints
+5. SHAP-based interpretability
+6. Governance artifacts for auditability
+
+Although demonstrated on a CMAPSS-style degradation dataset, the methodology directly generalizes to:
+
+- Fraud detection
+- Transaction monitoring
+- Credit risk triage
+- Operational risk prioritization
+
+---
+
+# Repository Structure
+
+```
+constrained-risk-ranking-time-series/
+│
+├── README.md
+├── requirements.txt
+├── config.yaml
+│
+├── data/
+│   └── sample_cmaps_subset.csv
+│
+├── src/
+│   ├── data_loader.py
+│   ├── feature_engineering.py
+│   ├── model_xgboost.py
+│   ├── model_lstm.py
+│   ├── train.py
+│   ├── evaluate.py
+│   ├── threshold_optimization.py
+│   └── interpretability_shap.py
+│
+├── docs/
+│   ├── GOVERNANCE.md
+│   ├── MODEL_CARD.md
+│   └── DATA_CARD.md
+│
+└── results/
+    ├── metrics.json
+    ├── shap_top_features_xgboost.json
+    ├── governance_explainability_metrics.json
+    └── plots/
+```
+
+---
+
+# Quickstart
+
+## Setup
+
+```bash
+python -m venv .venv
+source .venv/bin/activate  # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+```
+
+## Train XGBoost
+
+```bash
+python -m src.train --config config.yaml --model xgboost
+```
+
+## Train LSTM
+
+```bash
+python -m src.train --config config.yaml --model lstm
+```
+
+## Run Budget-Constrained Optimization
+
+```bash
+python -m src.threshold_optimization --config config.yaml
+```
+
+## Run SHAP Interpretability
 
 ```bash
 python -m src.interpretability_shap --config config.yaml
 ```
 
-Governance templates:
-- `docs/GOVERNANCE.md`
-- `docs/MODEL_CARD.md`
-- `docs/DATA_CARD.md`
+---
+
+# Modeling Approaches
+
+## XGBoost (Feature-Engineered Baseline)
+
+- Rolling window statistics
+- Delta features
+- Standardization
+- Fast, interpretable, strong ranking baseline
+- SHAP-compatible
+
+## LSTM (Sequence Model)
+
+- Sliding window temporal modeling
+- Batch training
+- GPU-compatible
+- Captures sequential patterns
+
+---
+
+# Constraint-Based Optimization
+
+Operational constraints are modeled explicitly:
+
+- Risk threshold: `RUL < T`
+- Budget constraint: flag only top X%
+- Optional FNR constraint
+
+Separation of:
+
+1. Risk Model (continuous scoring)
+2. Decision Policy (capacity-based flagging)
+
+This mirrors fraud systems where investigation capacity or decline rate is capped.
+
+---
+
+# Explainability & Governance
+
+## SHAP-Based Interpretability
+
+- Global feature importance via TreeExplainer
+- Deterministic sampling
+- Top feature drivers exported as JSON
+- SHAP summary plot saved to results
+
+## Governance Artifacts
+
+Included templates:
+
+- docs/GOVERNANCE.md
+- docs/MODEL_CARD.md
+- docs/DATA_CARD.md
+
+Governance features:
+
+- Config-driven runs
+- Fixed seeds
+- Entity-level train/test split
+- Persisted artifacts
+- Explainability coverage metrics
+- Policy separation
+
+---
+
+# Evaluation Metrics
+
+Regression:
+- RMSE
+
+Ranking:
+- Average Precision (PR AUC)
+
+Under Budget Constraint:
+- Precision
+- Recall
+- False Negative Rate (FNR)
+- Lift vs budget fraction
+
+---
+
+# Transferability to Fraud Systems
+
+| CMAPSS Concept | Fraud Equivalent |
+|---------------|------------------|
+| Remaining Useful Life | Risk score proxy |
+| Engine ID | Account / Customer |
+| Maintenance budget | Investigation capacity |
+| Degradation trend | Behavioral drift |
+| Risk ranking | Transaction prioritization |
+
+Core concept:
+
+Continuous risk modeling + constrained decision allocation + explainability governance.
+
+---
+
+# Engineering Principles Demonstrated
+
+- Modular codebase
+- Config-driven reproducibility
+- No data leakage
+- Batch processing
+- Clear separation of concerns
+- Artifact persistence
+- Explainability-first design
+- Governance-ready documentation
