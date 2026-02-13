@@ -1,0 +1,6 @@
+{
+  "explainability_coverage": 1.0,
+  "importance_concentration": 0.19002467393875122,
+  "n_rows_explained": 143,
+  "n_total_test_rows": 143
+}
